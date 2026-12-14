@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "official-individual",
+  "name": "Official-style Individual",
+  "laps": 5,
+  "shootingBouts": [
+    { "afterLap": 1, "position": "prone" },
+    { "afterLap": 2, "position": "standing" },
+    { "afterLap": 3, "position": "prone" },
+    { "afterLap": 4, "position": "standing" }
+  ],
+  "targetsPerBout": 5,
+  "shotsPerBout": 5,
+  "penaltySecondsPerMiss": 60,
+  "athleteCount": 8,
+  "startIntervalSeconds": 30,
+  "maxRaceSecondsPerAthlete": 1800
+}
