@@ -33,6 +33,7 @@ export const courseDefinitionSchema = z
       rangeHeadingDegrees: z.number().finite(),
       laneCount: z.number().int().positive(),
       laneSpacingMeters: z.number().finite().positive(),
+      rangeWidthMeters: z.number().finite().positive().optional(),
       targetDistanceMeters: z.number().finite().positive(),
       rangeEntryControlPoints: courseBranchSchema,
       rangeExitControlPoints: courseBranchSchema,
@@ -48,15 +49,14 @@ export const courseDefinitionSchema = z
       });
     }
 
-    const rangeWidth = course.skiLoop.widthMeters;
+    const rangeWidth = course.stadium.rangeWidthMeters ?? course.skiLoop.widthMeters;
     const requiredRangeWidth =
       (course.stadium.laneCount - 1) * course.stadium.laneSpacingMeters;
     if (requiredRangeWidth > rangeWidth) {
       ctx.addIssue({
         code: 'custom',
         path: ['stadium', 'laneSpacingMeters'],
-        message:
-          'Lane spacing and lane count require more range width than the ski loop provides',
+        message: 'Lane spacing and lane count exceed the declared range width',
       });
     }
   });

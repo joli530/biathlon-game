@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "arcade-individual",
+  "name": "Arcade Individual",
+  "laps": 5,
+  "shootingBouts": [
+    { "afterLap": 1, "position": "prone" },
+    { "afterLap": 2, "position": "standing" },
+    { "afterLap": 3, "position": "prone" },
+    { "afterLap": 4, "position": "standing" }
+  ],
+  "targetsPerBout": 5,
+  "shotsPerBout": 5,
+  "penaltySecondsPerMiss": 20,
+  "athleteCount": 8,
+  "startIntervalSeconds": 0,
+  "maxRaceSecondsPerAthlete": 1800
+}

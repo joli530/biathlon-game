@@ -36,6 +36,14 @@ Replace the 0.1.0 bootstrap scenery with one validated, data-driven Pine Valley 
 - `tests/unit/` and `tests/integration/` — pure and complete course behavior.
 - `tests/e2e/` — course startup and debug traversal smoke coverage.
 
+## Implementation status
+
+- Course schema and unit tests are implemented.
+- Pine Valley, race format and tuning assets are present.
+- Course compiler, skiing, race state, shooting, AI profiles and persistence modules are implemented.
+- Browser startup smoke coverage passes.
+- Remaining hardening work is tracked in `docs/plans/mvp-roadmap.md`.
+
 ## Approach
 
 1. Create `docs/plans/parametric-course.md` on `feature/parametric-course` before source implementation.
