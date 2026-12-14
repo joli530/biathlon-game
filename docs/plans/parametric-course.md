@@ -177,3 +177,60 @@ The relevant browser flow must work, and no existing core gameplay may regress. 
 - Invalid data has actionable startup errors.
 - Course tests and browser smoke tests pass.
 - Architecture documentation is synchronized with the implementation decisions.
+
+## Next implementation increment: course schema boundary
+
+### Objective
+
+Establish the versioned runtime-validation boundary before adding course loading, spline compilation or Three.js course rendering.
+
+### Scope
+
+- Restore `.nvmrc` with Node 24.
+- Add `src/config/courseSchema.ts`.
+- Add structural Zod validation for course metadata, terrain, ski-loop control points, stadium/range settings and branch control points.
+- Add semantic validation for lap fraction ordering, finite coordinates, minimum control-point counts and positive dimensions.
+- Infer the course TypeScript type from the Zod schema.
+- Add `tests/unit/courseSchema.test.ts` with valid and malformed fixtures.
+
+### Deferred
+
+- External course fetch/loading.
+- Pine Valley JSON asset.
+- Arc-length lookup and spline compilation.
+- Terrain meshes, rendering and primitive athlete traversal.
+- Version bump and release metadata.
+
+### Approach
+
+1. Confirm the branch is clean and restore `.nvmrc`.
+2. Export one unknown-input parser that rejects unsupported `schemaVersion` values.
+3. Use Zod issue paths so invalid fields remain actionable.
+4. Keep structural parsing and cross-field semantic checks readable and independently testable.
+5. Reuse the inferred course type in later loader/compiler modules instead of duplicating interfaces.
+
+### Risks
+
+- Over-validation could reject geometry needed during later course tuning.
+- Under-validation could allow disconnected or unusable routes.
+- Semantic checks should be explicit enough to distinguish invalid fractions, dimensions and point arrays.
+
+### Acceptance criteria
+
+- A representative valid course fixture parses successfully.
+- Unsupported schema versions are rejected.
+- Missing fields, malformed 3D points, negative dimensions and invalid lap fractions are rejected.
+- Errors preserve field paths such as `schemaVersion`, `skiLoop.controlPoints`, `stadium.lapStartFraction` and `terrain.reliefMeters`.
+- Existing 0.1.0 menu and fixed-step behavior remain unchanged.
+
+### Test plan
+
+```bash
+npm ci
+npm run typecheck
+npm run lint
+npm run test -- courseSchema.test.ts
+npm run build
+```
+
+Browser tests remain deferred until course startup and rendering are integrated.
