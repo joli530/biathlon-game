@@ -234,3 +234,63 @@ npm run build
 ```
 
 Browser tests remain deferred until course startup and rendering are integrated.
+
+## Next implementation increment: course loader and authored asset
+
+### Objective
+
+Expose one validated course asset to the application and prove that startup, fetch and parse failures are surfaced without rendering a partial race.
+
+### Scope
+
+- Add `public/courses/pine-valley.json` using the schema already implemented.
+- Add `src/config/loadCourse.ts` with fetch, JSON parse and Zod validation.
+- Convert Zod issues into concise field-path/error messages.
+- Add a course-load result union containing either a `CourseDefinition` or structured error data.
+- Add unit tests for valid JSON, invalid JSON, fetch failure and schema mismatch.
+- Add an integration test that loads the real Pine Valley fixture through the loader.
+- Keep loader use isolated from Three.js and the fixed-step loop.
+
+### Deferred
+
+- Arc-length sampling and Catmull-Rom compilation.
+- Terrain and route meshes.
+- Primitive athlete traversal.
+- Course rendering or menu/start integration.
+
+### Approach
+
+1. Author `pine-valley.json` as a first valid fixture from the specification example.
+2. Use `fetch()` with a clear base-relative course URL so static subpath hosting remains viable.
+3. Return both a summary and issue paths rather than throwing only generic exceptions.
+4. Parse JSON only after confirming an object response, then call `safeParseCourseDefinition`.
+5. Unit-test fetch injection or a small fetch abstraction instead of network-dependent test behavior.
+6. Integration-test the real public asset after Vite exposes it through its public directory.
+
+### Risks
+
+- Static-host subpaths can break absolute `/courses/...` URLs.
+- Invalid JSON, HTTP 404 and Zod validation must remain distinguishable.
+- Authoring the first geometry may later reveal schema fields that still need explicit route/gate metadata.
+- Loader promises should not mutate menu or scene state; it should only return load results.
+
+### Acceptance criteria
+
+- Pine Valley JSON parses against `courseDefinitionSchema`.
+- Successful loading returns the inferred `CourseDefinition` type.
+- HTTP failures identify the requested course URL and status when available.
+- Invalid JSON identifies parsing failure without exposing implementation internals.
+- Schema failures list field paths and messages, including nested fields.
+- The real asset can be loaded deterministically in Vitest.
+- Existing bootstrap quality gates remain unchanged.
+
+### Test plan
+
+```bash
+npm run test -- courseLoader.test.ts courseSchema.test.ts
+npm run typecheck
+npm run lint
+npm run build
+```
+
+No browser test is required until loader results are connected to UI startup or rendering.
