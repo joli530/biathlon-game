@@ -24,7 +24,7 @@ app.innerHTML = `
     <label class="menu-select">Race format <select id="formatSelect"><option value="arcade-individual">Arcade Individual · 20s misses</option><option value="official-individual">Official-style · 60s misses</option></select></label>
     <label class="menu-select">Difficulty <select id="difficultySelect"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
     <div class="menu-actions"><button id="play" type="button">Start race</button><button id="openSettings" type="button">Settings</button></div>
-    <div class="controls">W/↑ effort · S/↓ brake · A/D steer · Shift boost · Esc pause</div>
+    <div class="controls">W/↑ effort · S/↓ brake · A/D steer · Shift boost · M next shooting · Esc pause</div>
     <div id="load-error" class="load-error"></div>
     <div class="version">v1.0.0</div>
   </main>
@@ -70,6 +70,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#9fc2d5');
 scene.fog = new THREE.Fog('#c8dce8', 170, 360);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
+camera.up.set(0, 1, 0);
+const cameraTarget = new THREE.Vector3();
 
 const hemi = new THREE.HemisphereLight('#edf7ff', '#61717a', 2.2);
 scene.add(hemi);
@@ -134,8 +136,9 @@ function buildCourseScene(): void {
   const snow = new THREE.Mesh(new THREE.PlaneGeometry(480, 480), new THREE.MeshStandardMaterial({ color: '#eef6f8', roughness: 0.95 }));
   snow.rotation.x = -Math.PI / 2; snow.receiveShadow = true; scene.add(snow);
 
-  const groomed = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(course.skiLoop.table.points, false, 'centripetal'), 360, course.skiLoop.widthMeters / 2, 8, false), new THREE.MeshStandardMaterial({ color: '#dce8eb', roughness: 1 }));
-  groomed.receiveShadow = true; scene.add(groomed);
+  const groomed = createGroomedRibbon();
+  groomed.receiveShadow = true;
+  scene.add(groomed);
 
   for (const segment of [course.rangeEntry, course.rangeExit, course.finish]) {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(segment.table.points), new THREE.LineBasicMaterial({ color: '#b9d9e5', linewidth: 3 }));
@@ -349,16 +352,29 @@ function renderAthletes(): void {
 
 function updateCameras(): void {
   const player = athletes[0];
+  camera.up.set(0, 1, 0);
   if (shooting || player?.phase === 'SHOOTING') {
-    camera.position.set(0, shooting?.position === 'standing' ? 1.9 : 1.25, -34);
-    camera.lookAt(0, 1.1, -88);
+    const eye = course.worldPosition('range-entry', course.rangeEntry.table.length * 0.98, 0).position;
+    camera.position.set(eye.x, shooting?.position === 'standing' ? 1.65 : 1.05, eye.z);
+    camera.lookAt(eye.x, 1.1, eye.z - 50);
   } else if (player) {
     const frame = course.worldPosition(player.ski.segmentId, player.ski.distanceMeters, player.ski.lateralOffsetMeters);
-    const behind = frame.position.clone().add(frame.tangent.clone().multiplyScalar(-tuning.cameraBehind));
-    behind.y += tuning.cameraHeight;
-    const look = frame.position.clone().add(frame.tangent.clone().multiplyScalar(tuning.cameraLookAhead));
-    camera.position.lerp(behind, 0.12);
-    camera.lookAt(look);
+    const forward = frame.tangent.clone();
+    forward.y = 0;
+    if (forward.lengthSq() < 0.0001) forward.set(0, 0, 1);
+    forward.normalize();
+
+    const athletePosition = frame.position.clone();
+    athletePosition.y += 1.0;
+    const desiredPosition = athletePosition.clone()
+      .addScaledVector(forward, -tuning.cameraBehind)
+      .add(new THREE.Vector3(0, tuning.cameraHeight - 1.0, 0));
+    const desiredTarget = athletePosition.clone().addScaledVector(forward, tuning.cameraLookAhead);
+
+    const smoothing = settings.reducedMotion ? 0.04 : 0.18;
+    camera.position.lerp(desiredPosition, smoothing);
+    cameraTarget.lerp(desiredTarget, smoothing * 1.25);
+    camera.lookAt(cameraTarget);
   }
 }
 
@@ -452,6 +468,14 @@ document.addEventListener('mousedown', (event) => {
 
 window.addEventListener('keydown', (event) => {
   keys.add(event.code);
+  if (event.code === 'KeyM' && !event.repeat) {
+    event.preventDefault();
+    if (appMode === 'countdown') {
+      appMode = 'race';
+      startRace(athletes);
+    }
+    jumpToNextShooting();
+  }
   if (event.code === 'Escape' && appMode === 'race') {
     event.preventDefault(); appMode = 'paused'; pauseOverlay.classList.remove('hidden'); if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -528,3 +552,47 @@ document.querySelector('#closeSettings')!.addEventListener('click', () => {
 });
 
 loadGameData().then(() => { appMode = 'menu'; requestAnimationFrame(frame); initSettings(); });
+
+function createGroomedRibbon(): THREE.Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const halfWidth = course.skiLoop.widthMeters / 2;
+  const pointCount = course.skiLoop.table.points.length;
+
+  for (let i = 0; i < pointCount; i++) {
+    const distance = course.skiLoop.table.length * (i / (pointCount - 1));
+    const frame = course.worldPosition('ski-loop', distance, 0);
+    const lateral = frame.normal.clone().multiplyScalar(halfWidth);
+    const left = frame.position.clone().add(lateral);
+    const right = frame.position.clone().sub(lateral);
+    positions.push(left.x, left.y + 0.06, left.z, right.x, right.y + 0.06, right.z);
+    if (i < pointCount - 1) {
+      const base = i * 2;
+      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ color: '#dce8eb', roughness: 1, side: THREE.DoubleSide }),
+  );
+}
+
+function jumpToNextShooting(): void {
+  if (appMode !== 'race') return;
+  const player = athletes[0];
+  if (!player) return;
+  if (player.phase !== 'SKIING') return;
+
+  if (player.lap <= format.shootingBouts.length) {
+    player.phase = 'RANGE_APPROACH';
+    player.rangeProgress = 0;
+    player.ski.speed = 0;
+  } else {
+    enterFinish(player);
+  }
+}
